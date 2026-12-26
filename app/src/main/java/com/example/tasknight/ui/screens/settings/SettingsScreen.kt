@@ -112,6 +112,15 @@ fun SettingsScreen(
         }
     }
 
+    state.error?.let { message ->
+        AlertDialog(
+            onDismissRequest = { viewModel.clearError() },
+            title = { Text("Action incomplete") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { viewModel.clearError() }) { Text("OK") } }
+        )
+    }
+
     if (isShowingLogoutLoading || state.isLoading) {
         Box(
             modifier = Modifier
