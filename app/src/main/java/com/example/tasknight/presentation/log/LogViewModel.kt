@@ -73,7 +73,7 @@ class LogViewModel @Inject constructor(
         viewModelScope.launch {
             authRepository.getCurrentUser().collectLatest { user ->
                 if (user == null) {
-                    _state.update { it.copy(tasks = emptyList(), isLoading = false) }
+                    _state.update { it.copy(tasks = emptyList(), totalTasks = 0, completedCount = 0, isLoading = false) }
                     return@collectLatest
                 }
 
@@ -109,17 +109,18 @@ class LogViewModel @Inject constructor(
 
     private fun observeDailyReflection() {
         viewModelScope.launch {
-            val currentUser = authRepository.getCurrentUser().firstOrNull() ?: return@launch
-            val today = LocalDate.now().toString()
-
-            taskRepository.getDailyReflection(currentUser.id, today).collectLatest { reflection ->
-                if (reflection != null) {
-                    _state.update {
-                        it.copy(
-                            selectedMood = reflection.mood,
-                            rating = reflection.rating,
-                            dailyNote = reflection.dailyNote
-                        )
+            authRepository.getCurrentUser().collectLatest { currentUser ->
+                _state.update { it.copy(selectedMood = null, rating = 0, dailyNote = "") }
+                if (currentUser != null && !currentUser.isGuest) {
+                    val today = LocalDate.now().toString()
+                    taskRepository.getDailyReflection(currentUser.id, today).collectLatest { reflection ->
+                        _state.update {
+                            it.copy(
+                                selectedMood = reflection?.mood,
+                                rating = reflection?.rating ?: 0,
+                                dailyNote = reflection?.dailyNote ?: ""
+                            )
+                        }
                     }
                 }
             }
@@ -196,6 +197,7 @@ class LogViewModel @Inject constructor(
     fun saveDailyReflection(onComplete: (() -> Unit)? = null) {
         viewModelScope.launch {
             val currentUser = authRepository.getCurrentUser().firstOrNull() ?: return@launch
+            if (currentUser.isGuest) return@launch
             val today = LocalDate.now().toString()
 
             _state.update { it.copy(isSaving = true) }
