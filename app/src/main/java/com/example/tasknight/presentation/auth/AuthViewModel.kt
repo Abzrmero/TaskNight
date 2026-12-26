@@ -6,6 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -18,6 +19,13 @@ class AuthViewModel @Inject constructor(
 ) : ViewModel() {
     private val _state = MutableStateFlow(AuthState())
     val state: StateFlow<AuthState> = _state
+    fun consumeAuthSuccess(): Boolean =
+        _state.getAndUpdate { it.afterSuccessConsumed() }.user != null
+
+    fun clearForm() {
+        _state.value = AuthState()
+    }
+
     fun onEvent(event: AuthEvent) {
         when (event) {
             is AuthEvent.EmailChanged -> {
@@ -57,7 +65,10 @@ class AuthViewModel @Inject constructor(
             }
             AuthEvent.SignInAsGuest -> signInAsGuest()
             is AuthEvent.SetUpgradeMode -> {
-                _state.update { it.copy(isGuestUpgrade = event.isUpgrade) }
+                _state.update {
+                    if (it.isGuestUpgrade == event.isUpgrade) it
+                    else AuthState(isGuestUpgrade = event.isUpgrade, isSignInMode = !event.isUpgrade)
+                }
             }
             AuthEvent.ClearError -> {
                 _state.update { it.copy(error = null) }
@@ -80,7 +91,7 @@ class AuthViewModel @Inject constructor(
     }
     private fun validateName(name: String): String? {
         return when {
-            _state.value.isSignInMode -> null
+            _state.value.isSignInMode && !_state.value.isGuestUpgrade -> null
             name.isBlank() -> "Name is required"
             name.length < 2 -> "Name must be at least 2 characters"
             else -> null
