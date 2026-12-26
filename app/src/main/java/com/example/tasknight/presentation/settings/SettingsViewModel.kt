@@ -19,8 +19,8 @@ data class SettingsState(
     val email: String? = null,
     val isGuest: Boolean = true,
     val isDarkMode: Boolean = true,
-    val daysLogged: Int = 9,
-    val tasksDone: Int = 25,
+    val daysLogged: Int = 0,
+    val tasksDone: Int = 0,
     val isLoading: Boolean = false
 )
 
@@ -49,7 +49,7 @@ class SettingsViewModel @Inject constructor(
                     ) }
                     loadStats(user.id)
                 } else {
-                    _state.update { it.copy(userName = "Guest User", email = null, isGuest = true) }
+                    _state.update { it.copy(userName = "Guest User", email = null, isGuest = true, daysLogged = 0, tasksDone = 0) }
                 }
             }
         }
@@ -61,17 +61,15 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    private fun loadStats(userId: String) {
-        viewModelScope.launch {
-            taskRepository.getAllTasks(userId).collectLatest { tasks ->
-                val totalDone = tasks.count { it.isCompleted }
-                val daysLogged = tasks.groupBy { it.targetDate }.size
-                _state.update {
-                    it.copy(
-                        daysLogged = daysLogged,
-                        tasksDone = totalDone
-                    )
-                }
+    private suspend fun loadStats(userId: String) {
+        taskRepository.getAllTasks(userId).collectLatest { tasks ->
+            val totalDone = tasks.count { it.isCompleted }
+            val daysLogged = tasks.groupBy { it.targetDate }.size
+            _state.update {
+                it.copy(
+                    daysLogged = daysLogged,
+                    tasksDone = totalDone
+                )
             }
         }
     }

@@ -56,6 +56,8 @@ class PreferencesManager @Inject constructor(@ApplicationContext private val con
 
             if (email != null && email.isNotEmpty()) {
                 preferences[USER_EMAIL] = email
+            } else {
+                preferences.remove(USER_EMAIL)
             }
             if (name != null && name.isNotEmpty()) {
                 preferences[USER_NAME] = name
@@ -75,7 +77,7 @@ class PreferencesManager @Inject constructor(@ApplicationContext private val con
             preferences.remove(USER_ID)
             preferences.remove(USER_EMAIL)
             preferences.remove(USER_NAME)
-
+            preferences.remove(IS_GUEST)
 
         }
     }
