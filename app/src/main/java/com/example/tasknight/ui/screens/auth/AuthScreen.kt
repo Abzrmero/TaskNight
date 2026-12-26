@@ -1,4 +1,5 @@
 package com.example.tasknight.ui.screens.auth
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
@@ -37,10 +38,17 @@ import com.example.tasknight.presentation.auth.AuthViewModel
 fun AuthScreen(
     onAuthSuccess: () -> Unit,
     isUpgrade: Boolean = false,
-    viewModel: AuthViewModel = viewModel()
+    viewModel: AuthViewModel = viewModel(),
+    onCancelUpgrade: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsState()
-    
+    val cancelUpgrade = {
+        viewModel.clearForm()
+        onCancelUpgrade?.invoke()
+        Unit
+    }
+    BackHandler(enabled = isUpgrade && onCancelUpgrade != null && !state.isLoading, onBack = cancelUpgrade)
+
     LaunchedEffect(isUpgrade) {
         viewModel.onEvent(AuthEvent.SetUpgradeMode(isUpgrade))
     }
@@ -60,7 +68,7 @@ fun AuthScreen(
     val MoonYellow = Color(0xFFFDE047)
     val scrollState = rememberScrollState()
     LaunchedEffect(state.user) {
-        if (state.user != null) {
+        if (state.user != null && viewModel.consumeAuthSuccess()) {
             onAuthSuccess()
         }
     }
@@ -238,7 +246,16 @@ fun AuthScreen(
                     )
                 }
             }
-            if (!state.isGuestUpgrade) {
+            if (isUpgrade && onCancelUpgrade != null) {
+                Spacer(modifier = Modifier.height(spacing))
+                TextButton(
+                    onClick = cancelUpgrade,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !state.isLoading
+                ) {
+                    Text("Back to Guest Mode", color = PureWhite.copy(alpha = 0.7f))
+                }
+            } else if (!state.isGuestUpgrade) {
                 Spacer(modifier = Modifier.height(spacing))
                 TextButton(
                     onClick = { viewModel.onEvent(AuthEvent.SignInAsGuest) },
