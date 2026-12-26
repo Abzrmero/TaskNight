@@ -28,6 +28,8 @@ Use `gradlew.bat` on Windows.
 
 ## Verification and limitations
 
-The repository currently contains a sample local unit test and a sample instrumented test, not a comprehensive test suite. The maintenance environment could not build the project because Java and Android SDK tooling were unavailable. No Firebase backend was accessed, configured or deployed.
+The repository contains targeted local regression tests for consecutive-day streaks and guest task migration, plus the original example tests. The targeted tests passed on a standalone JVM with Kotlin serialization (9 tests). Gradle configured the project on JDK 21, but `testDebugUnitTest` and `assembleDebug` could not run because the Android SDK was unavailable. An Android emulator and Firebase backend were not accessed, configured or deployed. The included Android CI workflow uses the preinstalled Android 36.1 SDK and JDK 21 on the standard GitHub Ubuntu 24.04 runner, with placeholder configuration only. Its first hosted run remains unverified.
+
+The maintenance pass also prevents old account observers from updating the dashboard, clears stale selected account state, fixes the handling of missing default fields during guest task migration, and avoids reporting success when cloud data or account deletion fails. These Android and Firebase interactions still require device/emulator testing.
 
 Before use with real data, verify sign-up, sign-in, guest mode, guest-to-account migration, account deletion and cross-account Firestore isolation. The existing account/data deletion flows need end-to-end verification; do not treat them as a tested guarantee of erasure. Avoid entering private reflections into a development backend.
