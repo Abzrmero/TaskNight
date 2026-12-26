@@ -9,7 +9,7 @@ TaskNight is an Android task planner for preparing the next day and reflecting o
 - Firebase Authentication and Firestore for signed-in profiles, tasks and reflections.
 - Android DataStore for preferences and guest tasks. Guest mode does not support saving daily reflections.
 
-The original repository contains a single commit attributed to Abdi. That history has been preserved; it does not independently establish the complete authorship or team roles. This version includes AI-assisted documentation and small maintenance adjustments.
+This is a learning project with AI-assisted maintenance updates. The original project history is preserved.
 
 ## Run locally
 
@@ -20,8 +20,8 @@ The original repository contains a single commit attributed to Abdi. That histor
 5. Open the project in Android Studio, sync Gradle, and run the app using a test account or guest mode. Alternatively:
 
 ```bash
-./gradlew testDebugUnitTest
-./gradlew assembleDebug
+bash gradlew testDebugUnitTest
+bash gradlew assembleDebug
 ```
 
 Use `gradlew.bat` on Windows.
