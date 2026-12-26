@@ -12,4 +12,7 @@ data class AuthState(
     val passwordError: String? = null,
     val nameError: String? = null,
     val isGuestUpgrade: Boolean = false
-)
+) {
+    /** The navigation event is one-shot; clear credentials and the completed user. */
+    fun afterSuccessConsumed(): AuthState = if (user == null) this else AuthState()
+}

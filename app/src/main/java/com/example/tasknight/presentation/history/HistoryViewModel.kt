@@ -9,9 +9,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.example.tasknight.domain.models.DailyReflection
 import com.example.tasknight.domain.models.Task
+import com.example.tasknight.domain.models.currentStreak
 import com.example.tasknight.domain.repository.AuthRepository
 import com.example.tasknight.domain.repository.TaskRepository
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import java.time.LocalDate
@@ -50,16 +52,16 @@ class HistoryViewModel @Inject constructor(
     private fun loadData() {
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true) }
-            val user = authRepository.getCurrentUser().first()
-            if (user != null) {
-                _state.update { it.copy(isGuest = user.isGuest) }
-                if (!user.isGuest) {
+            authRepository.getCurrentUser().distinctUntilChangedBy { it?.id to it?.isGuest }.collectLatest { user ->
+                if (user == null || user.isGuest) {
+                    _state.update { HistoryState(isGuest = user?.isGuest ?: true) }
+                } else {
+                    _state.update { HistoryState(isLoading = true) }
                     taskRepository.getAllTasks(user.id).collectLatest { allTasks ->
                         processTasks(allTasks)
                     }
                 }
             }
-            _state.update { it.copy(isLoading = false) }
         }
     }
 
@@ -98,7 +100,8 @@ class HistoryViewModel @Inject constructor(
             completedDates = completedDates,
             partialDates = partialDates,
             missedDates = missedDates,
-            streakCount = calculateStreak(completedDates)
+            streakCount = currentStreak(completedDates),
+            isLoading = false
         ) }
 
 
@@ -110,26 +113,6 @@ class HistoryViewModel @Inject constructor(
                 }
             }
         }
-    }
-
-    private fun calculateStreak(completedDates: Set<LocalDate>): Int {
-        if (completedDates.isEmpty()) return 0
-
-        val sortedDates = completedDates.sortedDescending()
-        var streak = 0
-        var currentDate = LocalDate.now()
-
-
-        if (!completedDates.contains(currentDate)) {
-            currentDate = currentDate.minusDays(1)
-        }
-
-        while (completedDates.contains(currentDate)) {
-            streak++
-            currentDate = currentDate.minusDays(1)
-        }
-
-        return streak
     }
 
     fun selectDate(date: LocalDate) {
@@ -150,17 +133,22 @@ class HistoryViewModel @Inject constructor(
 
         val reflection = taskRepository.getDailyReflection(userId, dateStr).firstOrNull()
 
-        _state.update { it.copy(
-            tasksForSelectedDate = tasks,
-            reflectionForSelectedDate = reflection
-        ) }
+        if (authRepository.getCurrentUser().firstOrNull()?.id == userId) {
+            _state.update {
+                if (it.selectedDate == date) it.copy(
+                    tasksForSelectedDate = tasks,
+                    reflectionForSelectedDate = reflection
+                ) else it
+            }
+        }
     }
 
     fun changeMonth(yearMonth: YearMonth) {
         _state.update { it.copy(
             currentYearMonth = yearMonth,
             selectedDate = null,
-            tasksForSelectedDate = emptyList()
+            tasksForSelectedDate = emptyList(),
+            reflectionForSelectedDate = null
         ) }
     }
 }

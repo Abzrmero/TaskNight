@@ -11,8 +11,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.tasks.await
-import org.json.JSONArray
-import org.json.JSONObject
+import com.example.tasknight.domain.models.decodeGuestTasks
 import java.util.UUID
 import javax.inject.Inject
 
@@ -102,7 +101,7 @@ class AuthRepositoryImpl @Inject constructor(
 
     override suspend fun signInAsGuest(): AuthResult {
         return try {
-            val guestId = "guest_${UUID.randomUUID()}"
+            val guestId = preferencesManager.getGuestId().first() ?: "guest_${UUID.randomUUID()}"
             val user = User(
                 id = guestId,
                 email = null,
@@ -170,6 +169,8 @@ class AuthRepositoryImpl @Inject constructor(
 
     override suspend fun upgradeGuestToUser(email: String, password: String, name: String): AuthResult {
         return try {
+            // Validate local data before creating a remote account.
+            val guestTasks = decodeGuestTasks(preferencesManager.getGuestTasks().first())
             val result = firebaseAuth.createUserWithEmailAndPassword(email, password).await()
             val firebaseUser = result.user
             if (firebaseUser != null) {
@@ -203,29 +204,13 @@ class AuthRepositoryImpl @Inject constructor(
                     )
                 ).await()
 
-                // MIGRATE GUEST DATA
-                val guestTasksJson = preferencesManager.getGuestTasks().first()
-                if (guestTasksJson != null) {
-                    val jsonArray = JSONArray(guestTasksJson)
+                // Decode the same model DataStore writes. Kotlin serialization may
+                // omit default fields, so requiring them as raw JSON keys fails.
+                for (chunk in guestTasks.chunked(500)) {
                     val batch = firestore.batch()
-                    for (i in 0 until jsonArray.length()) {
-                        val obj = jsonArray.getJSONObject(i)
-                        // Create Task object and update userId to the new real userId
+                    for (task in chunk) {
                         val taskDocRef = firestore.collection("tasks").document()
-                        val taskMap = mutableMapOf<String, Any>(
-                            "id" to taskDocRef.id,
-                            "userId" to user.id,
-                            "title" to obj.getString("title"),
-                            "why" to obj.getString("why"),
-                            "priority" to obj.getString("priority"),
-                            "isCompleted" to obj.getBoolean("isCompleted"),
-                            "reflection" to obj.getString("reflection"),
-                            "targetDate" to obj.getString("targetDate")
-                        )
-                        if (!obj.isNull("completedAt")) {
-                            taskMap["completedAt"] = obj.getString("completedAt")
-                        }
-                        batch.set(taskDocRef, taskMap)
+                        batch.set(taskDocRef, task.copy(id = taskDocRef.id, userId = user.id))
                     }
                     batch.commit().await()
                 }

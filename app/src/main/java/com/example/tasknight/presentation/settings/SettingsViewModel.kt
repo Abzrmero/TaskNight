@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import javax.inject.Inject
 
 data class SettingsState(
@@ -21,7 +22,8 @@ data class SettingsState(
     val isDarkMode: Boolean = true,
     val daysLogged: Int = 0,
     val tasksDone: Int = 0,
-    val isLoading: Boolean = false
+    val isLoading: Boolean = false,
+    val error: String? = null
 )
 
 @HiltViewModel
@@ -92,37 +94,43 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun clearError() {
+        _state.update { it.copy(error = null) }
+    }
+
     fun clearAllData(onComplete: () -> Unit) {
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = true) }
-            val userId = authRepository?.getCurrentUser()?.first()?.id
-            if (userId != null) {
+            _state.update { it.copy(isLoading = true, error = null) }
+            try {
+                val userId = authRepository.getCurrentUser().first()?.id
+                    ?: error("No signed-in user")
                 taskRepository.clearAllUserData(userId)
+                onComplete()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(error = "Data could not be cleared completely. Please try again.") }
+            } finally {
+                _state.update { it.copy(isLoading = false) }
             }
-            _state.update { it.copy(isLoading = false) }
-            onComplete()
         }
     }
 
     fun deleteAccount(onComplete: () -> Unit) {
         viewModelScope.launch {
+            _state.update { it.copy(isLoading = true, error = null) }
             try {
-                _state.update { it.copy(isLoading = true) }
-                val user = authRepository?.getCurrentUser()?.first()
-                val userId = user?.id
-
-                if (userId != null) {
-                    // 1. Delete all user-generated data (Tasks, Reflections)
-                    taskRepository.clearAllUserData(userId)
-
-                    // 2. Delete the user from Auth and Firestore
-                    authRepository?.deleteAccount()
-                }
+                val userId = authRepository.getCurrentUser().first()?.id
+                    ?: error("No signed-in user")
+                taskRepository.clearAllUserData(userId)
+                authRepository.deleteAccount()
+                onComplete()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                e.printStackTrace()
+                _state.update { it.copy(error = "Account deletion could not finish. Sign in again and retry if required.") }
             } finally {
                 _state.update { it.copy(isLoading = false) }
-                onComplete()
             }
         }
     }

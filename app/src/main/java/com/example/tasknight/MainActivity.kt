@@ -24,6 +24,7 @@ import com.example.tasknight.ui.screens.splash.SplashScreen
 import com.example.tasknight.ui.theme.TaskNightTheme
 import com.example.tasknight.presentation.history.HistoryViewModel
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import com.example.tasknight.ui.screens.set.SetTasksScreen
 import com.example.tasknight.presentation.set.SetTasksViewModel
@@ -69,23 +70,19 @@ class MainActivity : ComponentActivity() {
     @Composable
     fun MainNavigation(isDarkMode: Boolean) {
         var currentScreen by remember { mutableStateOf<Screen>(Screen.Splash) }
-        var isLoggedIn by remember { mutableStateOf<Boolean?>(null) }
         var pendingToastMessage by remember { mutableStateOf<String?>(null) }
-
-        // Check login status
-        LaunchedEffect(Unit) {
-            authRepository.isUserLoggedIn().collectLatest { loggedIn ->
-                isLoggedIn = loggedIn
-            }
-        }
+        val navigationScope = rememberCoroutineScope()
 
         when (currentScreen) {
             Screen.Splash -> {
                 SplashScreen(
                     onSplashComplete = {
-                        currentScreen = when {
-                            isLoggedIn == true -> Screen.Dashboard
-                            else -> Screen.Onboarding
+                        navigationScope.launch {
+                            currentScreen = when {
+                                authRepository.isUserLoggedIn().first() -> Screen.Dashboard
+                                preferencesManager.hasCompletedOnboarding().first() -> Screen.Auth
+                                else -> Screen.Onboarding
+                            }
                         }
                     }
                 )
@@ -124,7 +121,8 @@ class MainActivity : ComponentActivity() {
                         currentScreen = Screen.Dashboard
                     },
                     isUpgrade = true,
-                    viewModel = authViewModel
+                    viewModel = authViewModel,
+                    onCancelUpgrade = { currentScreen = Screen.Dashboard }
                 )
             }
 

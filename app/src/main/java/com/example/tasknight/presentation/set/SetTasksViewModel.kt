@@ -51,15 +51,19 @@ class SetTasksViewModel @Inject constructor(
     private var currentUserId: String? = null
     private val tomorrowDate = LocalDate.now().plusDays(1).toString()
 
+    private var lastSavedTasks: List<Task> = emptyList()
+
     init {
         observeTasks()
     }
 
-    private var lastSavedTasks: List<Task> = emptyList()
-
     private fun observeTasks() {
         viewModelScope.launch {
             authRepository.getCurrentUser().collectLatest { user: User? ->
+                if (currentUserId != user?.id) {
+                    lastSavedTasks = emptyList()
+                    _state.value = SetTasksState()
+                }
                 currentUserId = user?.id
                 if (user != null) {
                     _state.update { it.copy(maxTasks = user.maxTasks) }
@@ -257,8 +261,8 @@ class SetTasksViewModel @Inject constructor(
 
     fun saveTasks(onComplete: (() -> Unit)? = null) {
         viewModelScope.launch {
-            _state.update { it.copy(isSaving = true) }
             val userId = currentUserId ?: return@launch
+            _state.update { it.copy(isSaving = true) }
             val modifiedTasks = _state.value.tasks.filter { it.isModified && it.title.isNotBlank() }
 
             if (modifiedTasks.isNotEmpty()) {
