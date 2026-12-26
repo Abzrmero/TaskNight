@@ -181,20 +181,13 @@ class TaskRepositoryImpl @Inject constructor(
             preferencesManager.saveGuestStreak(0)
             preferencesManager.saveGuestLastActiveDate("")
         } else {
-            try {
-                val tasksQuery = tasksCollection.whereEqualTo("userId", userId).get().await()
+            val tasksQuery = tasksCollection.whereEqualTo("userId", userId).get().await()
+            val reflectionsQuery = reflectionsCollection.whereEqualTo("userId", userId).get().await()
+            val documents = tasksQuery.documents + reflectionsQuery.documents
+            for (chunk in documents.chunked(500)) {
                 val batch = firestore.batch()
-                tasksQuery.documents.forEach { doc ->
-                    batch.delete(doc.reference)
-                }
-                val reflectionsQuery = reflectionsCollection.whereEqualTo("userId", userId).get().await()
-                reflectionsQuery.documents.forEach { doc ->
-                    batch.delete(doc.reference)
-                }
+                chunk.forEach { batch.delete(it.reference) }
                 batch.commit().await()
-            } catch (e: Exception) {
-                e.printStackTrace()
-                // Don't rethrow if it's a permission issue
             }
         }
     }
