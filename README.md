@@ -9,7 +9,7 @@ TaskNight is an Android task planner for preparing the next day and reflecting o
 - Firebase Authentication and Firestore for signed-in profiles, tasks and reflections.
 - Android DataStore for preferences and guest tasks. Guest mode supports task planning and completion; calendar history, full analytics and daily reflections require a registered account.
 
-This is a learning project with AI-assisted maintenance updates. The original project history is preserved.
+This is a learning project. The original project history is preserved.
 
 ## Run locally
 
